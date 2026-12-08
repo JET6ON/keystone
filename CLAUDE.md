@@ -53,7 +53,9 @@ in PR descriptions and ADRs so he can defend them in interviews).
 | sandbox-*        | Sandbox            | (Phase 9) vended accounts; attack simulation runs here          |
 | networking       | Infrastructure     | (Phase 9) Transit Gateway hub + central egress, demo-only       |
 
-**Regions:** primary `us-east-1`; SCP allow-list = `us-east-1`, `us-west-2`
+**Regions:** primary `us-east-2` (Ohio; IAM Identity Center lives here). DR region
+`us-west-2`. SCP allow-list = `us-east-2`, `us-west-2`, and `us-east-1` (needed for
+global-service endpoints, billing metrics and CloudFront/ACM certs)
 (global services exempted correctly in the SCP).
 
 **State:** one S3 bucket in management, versioned, SSE-KMS, public access blocked,
@@ -121,7 +123,30 @@ Work them in order. Each ends with a pass condition. After each phase: run
 `plan` summary for roots Mason will apply, then stop.
 
 ### Phase 0 — Bootstrap
-- Mason is using a brand-new personal AWS account as the management account.
+- **Actual starting state (Dec 6 2026):** Mason signed up with AWS's new sign-up
+  experience and activated advanced features. AWS pre-created:
+  - Organization, management account `491940297919` ("Mason-Keystone-Team Management Account")
+  - IAM Identity Center org instance in **us-east-1**, administered from delegated
+    admin member account `617711905156` ("Identity Delegated Admin"); delegated
+    services: `sso.amazonaws.com`, `account-access.amazonaws.com` (account access manager)
+  - Mason signs in via Identity Center as role `AccountFullAccessRole`
+  - Member/project account `688066488460` ("Golden Hour Code") — NOT part of KEYSTONE; never touch it
+  - AWS-managed SCPs/RCPs, including a `RegionFloor` SCP that restricts Regions
+- Implications: do not create an Organization or Identity Center instance. In
+  Phase 1, read the existing org, OUs, SCPs and delegations first (`aws organizations
+  describe-organization`, `list-policies`, `list-delegated-administrators`), show
+  Mason what exists, then adopt what KEYSTONE manages via `import` blocks. Never
+  modify or detach AWS-managed policies without asking. Before deploying to any
+  Region other than us-east-1, confirm `RegionFloor` allows it and propose the change.
+  Identity Center stays in us-east-1; workloads live in us-east-2. Document all of
+  this in ADR-000.
+- Bootstrap order: `bootstrap/` applies with local state, then migrates into the
+  bucket it created (`terraform init -migrate-state`).
+- OIDC trust: plan role trusts `repo:JET6ON/keystone:pull_request` and
+  `repo:JET6ON/keystone:ref:refs/heads/main`; apply role trusts only
+  `ref:refs/heads/main` (environment-scoped `sub` for prod later). The plan role
+  needs Put/Delete on the `.tflock` key because `use_lockfile` locks during plan.
+- Add gitleaks to pre-commit.
 - Repo skeleton, `.gitignore`, pre-commit (terraform_fmt, terraform_validate,
   tflint, checkov, trivy config), Makefile, README stub, `docs/journal/`,
   `docs/posts/`, `docs/PROGRESS.md`.
