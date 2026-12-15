@@ -1,9 +1,39 @@
-.terraform/
+# Terraform state must never reach git: it is the map from code to real
+# resources and it contains resource attributes in plaintext.
 *.tfstate
 *.tfstate.*
+*.tflock
+.terraform/
+.terraform.tfstate.lock.info
+
+# Plans can embed secrets resolved during refresh.
 *.tfplan
 tfplan
+plan.txt
 crash.log
+crash.*.log
+
+# Generated tfvars may contain resolved secrets; hand-written *.tfvars with
+# non-secret account IDs ARE committed on purpose (see CLAUDE.md rule 2).
 *.tfvars.json
+*.auto.tfvars.json
+
+# Credentials and local env
 .env
+.env.*
+*.pem
+credentials
+
+# Python (app/fraud-score, remediation Lambda)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
 .DS_Store
+.idea/
+.vscode/
